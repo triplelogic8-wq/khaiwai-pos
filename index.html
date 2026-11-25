@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ขายไว POS</title>
+<meta name="theme-color" content="#ff6b57">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Mali:wght@500;600;700&family=IBM+Plex+Sans+Thai+Looped:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style id="pagesize">@page{size:80mm auto;margin:0}</style>
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+</head>
+<body>
+<header>
+ <div class="brand"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#mascot"/></svg><div>ขายไว<small id="shopname"></small></div></div>
+ <nav id="nav">
+  <a href="#menu" data-v="menu"><svg class="i"><use href="#i-book"/></svg>เมนู</a>
+  <a href="#sell" data-v="sell"><svg class="i"><use href="#i-sell"/></svg>ขาย</a>
+  <a href="#tables" data-v="tables"><svg class="i"><use href="#i-table"/></svg>โต๊ะ/ออเดอร์ <span class="n" id="ocount"></span></a>
+  <a href="#kitchen" data-v="kitchen"><svg class="i"><use href="#i-pot"/></svg>ครัว <span class="n" id="kcount"></span></a>
+  <a href="#report" data-v="report"><svg class="i"><use href="#i-chart"/></svg>ยอดขาย</a>
+  <a href="#shop" data-v="shop"><svg class="i"><use href="#i-gear"/></svg>ตั้งค่า</a>
+ </nav>
+ <button class="pill" id="who" title="สลับพนักงาน"><svg class="i"><use href="#i-user"/></svg><span></span></button>
+ <span class="pill" id="sync"><svg class="i"><use href="#i-cloud"/></svg><span>…</span></span>
+</header>
+<main>
+ <section class="view" id="v-sell">
+  <div class="steps" id="steps"></div>
+  <div class="sell">
+   <div>
+    <div class="searchrow"><input class="search" id="q" type="search" placeholder="ค้นหาเมนู…" aria-label="ค้นหาเมนู"><button class="btn pri voicebtn" id="vorder"><svg class="i"><use href="#i-mic"/></svg>พูดสั่ง</button></div>
+    <div class="chips" id="cats"></div>
+    <div class="grid" id="items"></div>
+   </div>
+   <aside class="bill" id="cart" aria-label="บิลปัจจุบัน"></aside>
+  </div>
+  <button id="cartbar"></button>
+ </section>
+
+ <section class="view" id="v-tables">
+  <div id="inbox"></div>
+  <h2>โต๊ะและออเดอร์ที่ยังไม่ปิด</h2><div class="tables" id="tables"></div>
+  <div class="sec"><svg class="i"><use href="#i-bag"/></svg>กลับบ้าน</div><div class="tables" id="takeaway"></div>
+  <div class="sec"><svg class="i"><use href="#i-bike"/></svg>เดลิเวอรี · รอไรเดอร์</div><div class="tables" id="deliv"></div>
+ </section>
+
+ <section class="view" id="v-kitchen"><h2>ครัว</h2><p class="note">เปิดแอปนี้บนแท็บเล็ตในครัว ล็อกอินบัญชีร้านเดียวกัน ออเดอร์จะเด้งมาเอง</p><div class="tickets" id="tickets"></div></section>
+
+ <section class="view" id="v-report">
+  <h2>ยอดขาย</h2>
+  <div class="chips" id="range"></div>
+  <p class="note" id="rnote"></p>
+  <div class="kpis" id="kpis"></div>
+  <div class="panels" id="panels"></div>
+  <div class="panel ai" id="aipanel">
+   <h3><svg class="i"><use href="#i-spark"/></svg>ถามผู้ช่วย AI เรื่องร้าน</h3>
+   <div class="chips" id="aisug"></div>
+   <form class="askrow" id="aiform"><input id="aiq" placeholder="เช่น อาทิตย์นี้เมนูไหนควรตัดทิ้ง" maxlength="300"><button class="btn pri">ถาม</button></form>
+   <div class="answer" id="aians" hidden></div>
+  </div>
+  <div class="row3"><button class="btn yel" id="closeday">คัดลอกสรุปยอด</button><button class="btn" id="printday">พิมพ์สรุปยอด</button><button class="btn" id="csvbills">ส่งออกบิล (Excel)</button><button class="btn" id="csvitems">ส่งออกเมนูขายดี</button></div>
+ </section>
+
+ <section class="view" id="v-menu"><h2>เมนูของร้าน</h2>
+  <div class="aiways">
+   <div class="aimenu"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#mascot"/></svg><div><b>พูดชื่อเมนูพร้อมราคา ให้ AI ใส่ให้ทันที</b><p class="hint">เช่น "ข้าวผัดปู 80 บาท ต้มยำกุ้ง 120 บาท" พูดต่อกันได้หลายเมนู ตรวจแล้วกดเพิ่มทีเดียว</p></div><button class="btn pri" id="vmenu"><svg class="i"><use href="#i-mic"/></svg>พูดเพิ่มเมนู</button></div>
+   <div class="aimenu alt"><svg class="i cam" aria-hidden="true"><use href="#i-camera"/></svg><div><b>หรือถ่ายรูปเมนู ให้ AI อ่านให้ทั้งหมด</b><p class="hint">ถ่ายป้ายเมนูหน้าร้าน กระดานเมนู หรือเล่มเมนูก็ได้ AI จะอ่านชื่อ ราคา และแยกหมวดให้เอง เหมาะกับร้านที่มีเมนูเยอะ ไม่ต้องพิมพ์ทีละอย่าง</p><p class="hint">ถ่ายให้ตรง แสงพอ เห็นราคาชัด ร้านที่มีหลายหน้าให้ถ่ายทีละหน้า แล้วติ๊กเลือกและแก้ราคาได้ก่อนกดเพิ่ม</p></div><label class="btn" for="aiphoto"><svg class="i"><use href="#i-camera"/></svg>ถ่ายรูปเมนู</label><input type="file" id="aiphoto" accept="image/*" capture="environment" hidden></div>
+  </div>
+  <form class="form" id="mform">
+   <label>ชื่อเมนู<input id="mname" required maxlength="40"></label>
+   <label>ราคา (บาท)<input id="mprice" type="number" min="0" step="1" required inputmode="numeric"></label>
+   <label>หมวด<input id="mcat" list="catlist" required maxlength="20" placeholder="เช่น จานเดียว"></label>
+   <label class="span2">ตัวเลือกเสริม (คั่นด้วย ,)<input id="mopts" maxlength="200" placeholder="พิเศษ+10, ไข่ดาว+10, หมูกรอบ+15"></label>
+   <label>รูปเมนู<input id="mimg" type="file" accept="image/*"></label>
+   <div class="fbtns"><button class="btn pri" id="msave">เพิ่มเมนู</button><button class="btn ghost" type="button" id="mcancel" hidden>ยกเลิกแก้ไข</button></div>
+   <datalist id="catlist"></datalist>
+  </form>
+  <div class="list" id="mlist"></div>
+ </section>
+
+ <section class="view" id="v-shop"><h2>ตั้งค่าร้าน</h2>
+  <div class="set">
+   <div class="panel"><h3><svg class="i"><use href="#i-gear"/></svg>ข้อมูลร้าน</h3>
+    <label>ชื่อร้าน<input id="sname" maxlength="40"></label>
+    <label>พร้อมเพย์ (เบอร์มือถือหรือเลขบัตรประชาชน)<input id="spp" inputmode="numeric" placeholder="0812345678"></label>
+    <label>ชื่อบัญชีที่รับเงิน (ใช้ตรวจสลิป)<input id="sppname" maxlength="60" placeholder="เช่น สมชาย ใจดี"></label>
+    <label>จำนวนโต๊ะ<input id="stables" type="number" min="0" max="80" inputmode="numeric"></label>
+    <button class="btn pri" id="ssave">บันทึก</button>
+   </div>
+   <div class="panel"><h3><svg class="i"><use href="#i-receipt"/></svg>บิลและภาษี</h3>
+    <label>ค่าบริการ (Service charge) % เฉพาะทานที่ร้าน<input id="ssvc" type="number" min="0" max="20" inputmode="numeric"></label>
+    <label>VAT 7%<select id="svat"><option value="none">ไม่คิด VAT</option><option value="incl">ราคารวม VAT แล้ว (แสดงในใบเสร็จ)</option><option value="excl">บวก VAT เพิ่มจากราคา</option></select></label>
+    <label>โน้ตด่วนสำหรับครัว (คั่นด้วย ,)<input id="snotes" maxlength="300"></label>
+    <button class="btn pri" id="bsave">บันทึก</button>
+   </div>
+   <div class="panel"><h3><svg class="i"><use href="#i-user"/></svg>พนักงานและรหัส PIN</h3>
+    <p class="hint">ตั้งเจ้าของก่อน แคชเชียร์ขายได้แต่ดูยอดขายและให้ส่วนลดไม่ได้ ถ้ายกเลิกบิลหรือให้ส่วนลด ต้องใช้ PIN เจ้าของ ส่วนครัวเห็นแค่หน้าครัว</p>
+    <div id="stafflist"></div>
+    <div class="staffform"><input id="stname" placeholder="ชื่อ" maxlength="20"><select id="strole"><option value="owner">เจ้าของ</option><option value="cashier">แคชเชียร์</option><option value="kitchen">ครัว</option></select><input id="stpin" placeholder="PIN 4-6 หลัก" inputmode="numeric" maxlength="6"><button class="btn" id="stadd">เพิ่ม</button></div>
+   </div>
+   <div class="panel"><h3><svg class="i"><use href="#i-qr"/></svg>QR สั่งอาหารที่โต๊ะ</h3>
+    <p class="hint">ลูกค้าสแกน QR ที่โต๊ะ ดูเมนูพร้อมรูป แล้วสั่งเองได้ ออเดอร์จะเด้งมาที่หน้า "โต๊ะ/ออเดอร์" ให้กดรับ</p>
+    <label class="sw"><input type="checkbox" id="qron">เปิดให้ลูกค้าสั่งเองผ่าน QR</label>
+    <label class="sw"><input type="checkbox" id="qrauto">รับออเดอร์แล้วส่งเข้าครัวทันที</label>
+    <div class="row2"><button class="btn" id="qrprint">พิมพ์ QR ทุกโต๊ะ</button><button class="btn" id="qrreset">เปลี่ยนรหัส QR ใหม่</button></div>
+   </div>
+   <div class="panel"><h3><svg class="i"><use href="#i-shield"/></svg>ตรวจสลิปปลอมอัตโนมัติ</h3>
+    <p class="hint">ตอนลูกค้าโอนพร้อมเพย์ ให้ถ่ายรูปสลิป ระบบเช็กกับธนาคารว่าโอนจริง ยอดตรง และไม่ใช่สลิปที่เคยใช้แล้ว</p>
+    <label class="sw"><input type="checkbox" id="slipon">เปิดตรวจสลิป</label>
+   </div>
+   <div class="panel"><h3><svg class="i"><use href="#i-line"/></svg>สรุปยอดเข้า LINE ทุกคืน</h3>
+    <div class="status" id="lstat">ยังไม่ได้เชื่อม</div>
+    <div id="lhow"></div>
+    <div class="row2"><button class="btn" id="llink">เชื่อม LINE</button><button class="btn" id="lsend">ส่งสรุปตอนนี้</button></div>
+   </div>
+   <div class="panel"><h3><svg class="i"><use href="#i-bike"/></svg>แอปเดลิเวอรี</h3>
+    <p class="hint">ใส่ GP ที่แอปหัก ระบบจะคิดยอดสุทธิให้ ส่วนช่อง "บวกราคา" ใช้ตอนตั้งราคาในแอปสูงกว่าราคาหน้าร้าน</p>
+    <div class="chset" id="chset"></div>
+    <button class="btn" id="chsave">บันทึกเดลิเวอรี</button>
+   </div>
+   <div class="panel"><h3><svg class="i"><use href="#i-print"/></svg>เครื่องพิมพ์ (ตั้งแยกแต่ละเครื่อง)</h3>
+    <p class="hint">คอม: เลือกเครื่องพิมพ์ใบเสร็จในหน้าต่างพิมพ์ ส่วนแท็บเล็ต Android ให้ติดตั้งแอป RawBT เป็นบริการพิมพ์</p>
+    <label>ขนาดกระดาษ<select id="paper"><option value="80">80 มม. (ใหญ่)</option><option value="58">58 มม. (เล็ก)</option></select></label>
+    <label class="sw"><input type="checkbox" id="autoR">พิมพ์ใบเสร็จทุกครั้งที่รับเงิน</label>
+    <label class="sw"><input type="checkbox" id="autoK">พิมพ์ใบสั่งครัวทุกครั้งที่ส่งครัว</label>
+    <button class="btn" id="ptest">พิมพ์ทดสอบ</button>
+   </div>
+   <div class="panel"><h3><svg class="i"><use href="#i-cloud"/></svg>คลาวด์และบัญชีร้าน</h3>
+    <div class="status" id="cstat"></div>
+    <p class="hint">ล็อกอินบัญชีร้านเดียวกันบนทุกเครื่อง ข้อมูลจะตรงกันทันที ถ้าเน็ตหลุดก็ขายต่อได้</p>
+    <p class="hint" id="acct"></p>
+    <div class="row2"><button class="btn" id="bcopy">คัดลอกข้อมูลสำรอง</button><button class="btn ghost" id="logout">ออกจากระบบ</button></div>
+   </div>
+  </div>
+ </section>
+</main>
+
+<div class="modal" id="modal"><div class="box" id="box" role="dialog" aria-modal="true"></div></div>
+<div class="toast" id="toast"><span id="tmsg"></span><button id="tact"></button></div>
+<div id="printarea"></div>
+
+<div id="login" class="cover"><form class="box" id="lform">
+ <svg viewBox="0 0 64 64" aria-hidden="true"><use href="#mascot"/></svg>
+ <h2>ขายไว POS</h2>
+ <p class="hint">เข้าสู่ระบบด้วยบัญชีร้าน ใช้บัญชีเดียวกันได้ทุกเครื่องในร้าน</p>
+ <input id="lemail" type="email" autocomplete="username" placeholder="อีเมลร้าน" required>
+ <input id="lpass" type="password" autocomplete="current-password" placeholder="รหัสผ่าน (อย่างน้อย 6 ตัว)" minlength="6" required>
+ <p class="msg" id="lmsg"></p>
+ <button class="btn pri" id="lin">เข้าสู่ระบบ</button>
+ <button class="btn" type="button" id="lup">สมัครร้านใหม่ ฟรี</button>
+</form></div>
+
+<div id="lock" class="cover"><div class="box">
+ <svg viewBox="0 0 64 64" aria-hidden="true"><use href="#mascot"/></svg>
+ <h2 id="lockt">ใครใช้งานอยู่?</h2>
+ <div id="lockbody"></div>
+</div></div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <symbol id="mascot" viewBox="0 0 64 64"><path d="M14 22c0-8 8-13 18-13s18 5 18 13" fill="#fff"/><circle cx="20" cy="19" r="5" fill="#fff"/><circle cx="30" cy="14" r="6" fill="#fff"/><circle cx="41" cy="15" r="6" fill="#fff"/><circle cx="48" cy="21" r="4" fill="#fff"/><path d="M6 26h52c0 15-11 26-26 26S6 41 6 26z" fill="#ffd54a" stroke="#3a2a2e" stroke-width="3" stroke-linejoin="round"/><path d="M22 53h20" stroke="#3a2a2e" stroke-width="3" stroke-linecap="round"/><circle cx="23" cy="35" r="3" fill="#3a2a2e"/><circle cx="41" cy="35" r="3" fill="#3a2a2e"/><path d="M28 40q4 4 8 0" fill="none" stroke="#3a2a2e" stroke-width="2.6" stroke-linecap="round"/><circle cx="16" cy="40" r="3.5" fill="#ff9c8f"/><circle cx="48" cy="40" r="3.5" fill="#ff9c8f"/></symbol>
+ <symbol id="i-sell" viewBox="0 0 24 24"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6.2"/><circle cx="10" cy="20.5" r="1.3"/><circle cx="17" cy="20.5" r="1.3"/></symbol>
+ <symbol id="i-table" viewBox="0 0 24 24"><path d="M3 9h18M5 9v11M19 9v11M7 9V6h10v3"/></symbol>
+ <symbol id="i-pot" viewBox="0 0 24 24"><path d="M4 11h16v3a6 6 0 0 1-6 6h-4a6 6 0 0 1-6-6zM2 11h2M20 11h2M9 7c0-1 1-1 1-2M13 7c0-1 1-1 1-2"/></symbol>
+ <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+ <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 21a2 2 0 0 1 2-2h13M8 7h7M8 11h5"/></symbol>
+ <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></symbol>
+ <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18a5 5 0 1 1 .9-9.9A6 6 0 0 1 19 10a4 4 0 0 1-1 8z"/></symbol>
+ <symbol id="i-print" viewBox="0 0 24 24"><path d="M7 9V3h10v6M7 17H4v-6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v6h-3M7 14h10v7H7z"/></symbol>
+ <symbol id="i-bag" viewBox="0 0 24 24"><path d="M5 8h14l-1 13H6zM9 8V6a3 3 0 0 1 6 0v2"/></symbol>
+ <symbol id="i-bike" viewBox="0 0 24 24"><circle cx="5.5" cy="17" r="3.5"/><circle cx="18.5" cy="17" r="3.5"/><path d="M5.5 17 9 9h5l4.5 8M9 9 7 6H5M14 9l1-3h3"/></symbol>
+ <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+ <symbol id="i-qr" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM18 18h3v3h-3zM18 14h3M14 18v3"/></symbol>
+ <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></symbol>
+ <symbol id="i-line" viewBox="0 0 24 24"><path d="M12 4C6.5 4 3 7.3 3 11c0 3.2 2.6 5.8 6.4 6.5L9 20l3.5-2.5C17.6 17.3 21 14.5 21 11c0-3.7-3.5-7-9-7z"/></symbol>
+ <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></symbol>
+ <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/></symbol>
+ <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+ <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/></symbol>
+ <symbol id="i-note" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/></symbol>
+ <symbol id="c-bowl" viewBox="0 0 24 24"><path d="M3 11h18a9 9 0 0 1-18 0zM8 20h8M9 7c1-2 3-2 4-4M14 8c1-1 2-1 2-3"/></symbol>
+ <symbol id="c-pot" viewBox="0 0 24 24"><path d="M4 10h16v4a6 6 0 0 1-6 6h-4a6 6 0 0 1-6-6zM2 10h20M10 6h4"/></symbol>
+ <symbol id="c-leg" viewBox="0 0 24 24"><path d="M15 3a6 6 0 0 1 3 11l-4 1-3 3a2 2 0 1 1-3-3 2 2 0 1 1 3-3l1-4a6 6 0 0 1 3-5z"/></symbol>
+ <symbol id="c-cup" viewBox="0 0 24 24"><path d="M6 7h12l-1.5 14h-9zM5 7h14M12 7l2-5h3"/></symbol>
+ <symbol id="c-plus" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></symbol>
+</svg>
+<script src="app.js"></script>
+</body>
+</html>
