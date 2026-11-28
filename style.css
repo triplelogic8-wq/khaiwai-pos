@@ -260,3 +260,28 @@ label{font-size:14px;color:var(--mut);display:grid;gap:4px}
 .aimenu.alt .hint{color:var(--mut)}.aimenu.alt .hint+.hint{margin-top:4px;font-size:13px}
 .aimenu .cam{width:48px;height:48px;color:var(--coD);flex:none;background:light-dark(#fff1c2,#3a3220);border-radius:50%;padding:10px}
 .aimenu.alt label.btn{background:var(--bu);border-color:var(--bu);box-shadow:0 4px 0 #d9ae1f;font-weight:600}
+
+/* ---- สต็อกและประเภทร้าน ---- */
+.srow{display:grid;grid-template-columns:minmax(0,1fr) 5.5em auto auto;gap:10px;align-items:center;padding:10px 14px;border-bottom:2px dotted var(--line)}
+.srow b{display:block}
+.srow small{color:var(--mut);display:block;font-size:13px}
+.srow .sq{font-weight:700;font-family:Mali,system-ui;white-space:nowrap;text-align:right}
+.srow .sq small{display:inline;font-weight:500}
+.srow.warn{background:light-dark(#fff8e6,#2c2419)}
+.srow.warn .sq{color:#b5860a}
+.srow.bad{background:light-dark(#ffefec,#2e1e1c)}
+.srow.bad .sq{color:var(--coD)}
+.srow .sbtn{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.srow .btn{min-height:40px;padding:0 12px;font-size:14px}
+.srow .qty{display:flex;align-items:center;gap:4px;grid-column:auto;margin-top:0;justify-content:center}
+.srow .sbtn{grid-column:auto}
+.srow .qty button{width:38px;min-height:38px;border:2px solid var(--line);background:var(--bg);font-size:20px;font-weight:700}
+.srow .qty span{min-width:1.8em;text-align:center;font-weight:600}
+.mvrow{display:grid;grid-template-columns:minmax(0,1fr) auto 4em;gap:10px;align-items:center;padding:6px 0;border-bottom:2px dotted var(--line)}
+.mvrow small{color:var(--mut);display:block;font-size:13px}
+.mvrow .sq{font-weight:700;white-space:nowrap}
+.tile .more.warn{background:var(--bu);color:#3a2a2e}
+.tile .more.bad{background:var(--coD);color:#fff}
+@media(max-width:700px){.srow{grid-template-columns:minmax(0,1fr) auto}.srow .qty,.srow .sbtn{grid-column:1/-1;justify-content:flex-start}}
+
+@media(max-width:700px){#v-stock .searchrow{flex-wrap:wrap}#v-stock .searchrow .btn{width:100%}}
