@@ -529,16 +529,16 @@ function localOrder(text){const lc=localCustom(text);text=lc.rest;const t=nospac
   return{id:h.m.id,qty:Math.min(50,thNum(seg)),price:price&&price!==h.m.price?price:undefined,add:(h.m.opts||[]).filter(o=>seg.includes(nospace(o.n))).map(o=>o.n),note:S.cfg.notes.filter(n=>seg.includes(nospace(n))).join(' · ')}});
  return{items,custom:lc.custom,unknown:items.length||lc.custom.length||!text.trim()?[]:[text]}}
 /** "ข้าวผัดปู 80 บาท ต้มแซ่บ หนึ่งร้อยยี่สิบบาท หมวดกับข้าว พิเศษบวก 10 บาท" → เมนูใหม่ */
-function localMenu(text){const out=[],re=new RegExp('(.*?)(?:ราคา)?\\s*(\\d+|'+NUMW+')\\s*บาท','g');let m,last=0;
- while((m=re.exec(text))){last=re.lastIndex;let name=m[1].trim().replace(/^(และ|กับ|แล้วก็|ต่อไป|เมนู)\s*/,'');const price=wnum(m[2]);const prev=out[out.length-1];
+function localMenu(text){const out=[],re=new RegExp('(.*?)(?:ราคา)?\\s*(?:(\\d+)\\s*(?:บาท|฿)?|('+NUMW+')\\s*(?:บาท|฿))','g');let m,last=0;
+ while((m=re.exec(text))){last=re.lastIndex;let name=m[1].trim().replace(/^(และ|กับ|แล้วก็|ต่อไป|เมนู)\s*/,'');const price=wnum(m[2]||m[3]);const prev=out[out.length-1];
   const cm=name.match(/^หมวด\s*(\S+)\s*(.*)$/);if(cm){if(prev)prev.cat=cm[1].slice(0,20);name=cm[2].trim()}
   if(prev&&/^(พิเศษ|เพิ่ม|บวก|ใส่)/.test(name)){const on=name.replace(/^(บวก|เพิ่ม)\s*/,'').replace(/\s*(บวก|เพิ่ม)$/,'').trim()||'พิเศษ';prev.opts=(prev.opts?prev.opts+', ':'')+on+'+'+price;continue}
   if(name)out.push({name:name.slice(0,40),price,cat:guessCat(name),opts:''})}
  const tail=text.slice(last).match(/หมวด\s*(\S+)/);if(tail&&out.length)out[out.length-1].cat=tail[1].slice(0,20);return out}
 const VEX={order:[['กะเพราหมูสับ พิเศษ ไม่เผ็ด สองจาน','เมนู + ตัวเลือก + โน้ต + จำนวน'],['ชาไทยเย็น สามแก้ว ข้าวสวย สองจาน','หลายเมนูในประโยคเดียว'],['ข้าวผัดกุ้ง ราคา 80 บาท','พูดราคา = เปลี่ยนราคาเฉพาะจานนี้'],['ไข่เจียวหมูสับ 50 บาท หนึ่งจาน','เมนูนอกร้าน พูดราคาแล้วใส่บิลได้']],
- menu:[['ข้าวผัดปู 80 บาท','ชื่อเมนู + ราคา'],['ต้มแซ่บกระดูกอ่อน หนึ่งร้อยยี่สิบบาท หมวดกับข้าว','พูดหมวดต่อท้ายได้'],['ก๋วยเตี๋ยวเรือ 50 บาท พิเศษบวก 10 บาท','ตัวเลือกเสริม พูด "พิเศษบวก…บาท"'],['ชาไทย 35 บาท โกโก้ 40 บาท ชามะนาว 35 บาท','หลายเมนูทีเดียว']]};
+ menu:[['ข้าวผัดปู 80','ชื่อ + ตัวเลข ไม่ต้องพูดว่าบาท'],['ต้มแซ่บกระดูกอ่อน หนึ่งร้อยยี่สิบบาท หมวดกับข้าว','เลขเป็นคำ ต้องมีคำว่าบาท'],['ก๋วยเตี๋ยวเรือ 50 พิเศษบวก 10','ตัวเลือกเสริม พูด "พิเศษบวก…"'],['ชาไทย 35 โกโก้ 40 ชามะนาว 35','หลายเมนูทีเดียว']]};
 const VTIPS={order:['พูดชื่อเมนูก่อน แล้วตามด้วยตัวเลือก โน้ต และจำนวน เช่น "…พิเศษ ไม่เผ็ด สองจาน"','สั่งหลายเมนูในครั้งเดียวได้ เว้นจังหวะนิดหนึ่งระหว่างเมนู','อยากให้จานนี้ราคาไม่เหมือนในเมนู ให้พูด "ราคา … บาท" (ต้องมีคำว่า "บาท" เสมอ)','เมนูที่ยังไม่มีในร้าน พูดชื่อ + ราคา ระบบจะใส่เป็นรายการพิเศษ','ไม่พูดจำนวน = 1 จาน และตรวจรายการก่อนกดใส่บิลทุกครั้ง'],
- menu:['พูดชื่อเมนูแล้วตามด้วยราคา "… บาท" ต่อกันได้หลายเมนู','พูดหมวดต่อท้ายได้ เช่น "หมวดเครื่องดื่ม" ถ้าไม่พูด ระบบเดาให้','ตัวเลือกเสริมพูดหลังเมนูนั้น เช่น "พิเศษบวก 10 บาท" หรือ "ไข่ดาวเพิ่ม 10 บาท"','ตรวจชื่อ ราคา หมวด ก่อนกดเพิ่มเมนูทุกครั้ง']};
+ menu:['พูดชื่อแล้วตามด้วยตัวเลข เช่น "ข้าวผัด 50" ไม่ต้องพูดคำว่าบาท ต่อกันได้หลายเมนู','ถ้าพูดราคาเป็นคำไทย เช่น "หนึ่งร้อยยี่สิบ" ต้องมีคำว่า "บาท" ต่อท้ายด้วย ไม่งั้นระบบแยกจากชื่อเมนูไม่ออก','พูดหมวดต่อท้ายได้ เช่น "หมวดเครื่องดื่ม" ถ้าไม่พูด ระบบเดาให้','ตัวเลือกเสริมพูดหลังเมนูนั้น เช่น "พิเศษบวก 10 บาท" หรือ "ไข่ดาวเพิ่ม 10 บาท"','ตรวจชื่อ ราคา หมวด ก่อนกดเพิ่มเมนูทุกครั้ง']};
 let DICT=null;if(window.claude&&typeof window.claude.use==='function')window.claude.use('dictation').then(d=>{DICT=d||null}).catch(()=>{});
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 let VO=null;
