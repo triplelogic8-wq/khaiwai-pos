@@ -544,28 +544,49 @@ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 let VO=null;
 function voiceBox(mode){if(VO?.active)voiceStop();VO={mode,active:false,engine:null,base:'',fin:'',rec:null,chunks:[],unsub:[]};
  openModal(`<div class="vbox"><h3>${mode==='menu'?'พูดเพิ่มเมนูใหม่':'พูดสั่งอาหาร'}</h3>
- <button class="mic" id="vmic" aria-label="เริ่ม/หยุดฟัง"><svg class="i"><use href="#i-mic"/></svg></button><div class="vstate" id="vstate">แตะไมค์แล้วพูด หรือแตะตัวอย่างด้านล่างเพื่อลอง</div><div class="vlive" id="vlive"></div>
+ <button class="mic" id="vmic" aria-label="เริ่ม/หยุดฟัง"><svg class="i"><use href="#i-mic"/></svg></button><div class="vstate" id="vstate">แตะไมค์แล้วพูด · มีเวลาตั้งตัว 5 วิ พูดจบเงียบ 2.5 วิ ปิดไมค์ให้เอง</div><div class="vlive" id="vlive"></div>
  <textarea id="vtext" rows="3" placeholder="คำที่ได้ยินจะขึ้นตรงนี้ แก้หรือพิมพ์เองก็ได้" maxlength="600"></textarea>
  <div class="row2"><button class="btn" id="mclose">ยกเลิก</button><button class="btn pri" id="vgo">แปลงเป็นรายการ</button></div>
  <p class="lbl" style="text-align:left">ตัวอย่างการพูด (แตะเพื่อลอง)</p><div class="vex">${VEX[mode].map(([t,c])=>`<button data-vex="${esc(t)}"><b>"${esc(t)}"</b><small>${esc(c)}</small></button>`).join('')}</div>
  <details class="vhelp"><summary>วิธีพูดให้แม่น</summary><ul>${VTIPS[mode].map(x=>`<li>${esc(x)}</li>`).join('')}</ul></details></div>`)}
 function vSet(state,live){const s=$('#vstate');if(!s)return;s.textContent=state;if(live!==undefined)$('#vlive').textContent=live;$('#vmic')?.classList.toggle('on',!!VO?.active)}
 function vText(){const ta=$('#vtext');if(ta)ta.value=(VO.base+' '+VO.fin).trim()}
+// รอให้เริ่มพูด 5 วิ แล้วพอเงียบ 2.5 วิ ปิดไมค์ให้เอง
+const VGRACE=5000,VQUIET=2500,VNOSPEAK=15000,VLEVEL=.06;
+function vHeard(){if(VO)VO.heardAt=now()}
+function vWatch(){if(!VO)return;clearInterval(VO.sw);VO.startAt=now();VO.heardAt=0;VO.auto=false;
+ VO.sw=setInterval(()=>{
+  if(!VO||!VO.active){clearInterval(VO?.sw);return}
+  if(VO.level&&VO.level()>VLEVEL)vHeard();
+  const t=now(),waited=t-VO.startAt;
+  if(!VO.heardAt){
+   if(waited<VGRACE)vSet('กำลังฟัง… เริ่มพูดได้เลย ('+Math.ceil((VGRACE-waited)/1000)+')');
+   else if(waited<VNOSPEAK)vSet('ยังไม่ได้ยินอะไร พูดได้เลย');
+   else{VO.auto=true;voiceStop()}
+   return}
+  const quiet=t-VO.heardAt;
+  if(quiet>VQUIET){VO.auto=true;voiceStop();return}
+  if(quiet>700)vSet('กำลังฟัง… เงียบอีก '+Math.ceil((VQUIET-quiet)/1000)+' วิแล้วปิดไมค์ให้เอง')
+ },250)}
+function vDone(){const a=VO&&VO.auto;clearInterval(VO?.sw);vSet(a?'เงียบแล้ว ปิดไมค์ให้เอง ตรวจคำแล้วกด "แปลงเป็นรายการ"':'หยุดฟังแล้ว ตรวจคำแล้วกด "แปลงเป็นรายการ"','')}
 function voiceToggle(){if(!VO)return;if(VO.active)return voiceStop();VO.base=$('#vtext').value.trim();VO.fin='';
- if(DICT){VO.engine='dict';const st=DICT.start({language:'th'});VO.active=true;vSet('กำลังฟัง… พูดจบแล้วแตะไมค์อีกครั้ง','');
-  VO.unsub=[DICT.onPartial(({text})=>vSet('กำลังฟัง…',text)),DICT.onFinal(({text})=>{VO.fin+=text;vText();vSet('กำลังฟัง…','')}),DICT.onState(({state})=>{if(state==='idle'&&VO){VO.active=false;VO.unsub.forEach(f=>f());vSet('หยุดฟังแล้ว ตรวจคำแล้วกด "แปลงเป็นรายการ"','')}})];
-  st.catch(e=>{VO.active=false;VO.unsub.forEach(f=>f());vSet(e?.code==='not_granted'?'ไม่ได้รับอนุญาตใช้ไมค์ พิมพ์แทนได้':'ใช้ไมค์ไม่ได้ ('+(e?.code||'')+') พิมพ์แทนได้','')});return}
+ if(DICT){VO.engine='dict';const st=DICT.start({language:'th'});VO.active=true;vSet('กำลังฟัง… เริ่มพูดได้เลย (5)','');
+  vWatch();
+  VO.unsub=[DICT.onPartial(({text})=>{vHeard();vSet('กำลังฟัง…',text)}),DICT.onFinal(({text})=>{vHeard();VO.fin+=text;vText();vSet('กำลังฟัง…','')}),DICT.onState(({state})=>{if(state==='idle'&&VO){VO.active=false;VO.unsub.forEach(f=>f());vDone()}})];
+  st.catch(e=>{VO.active=false;clearInterval(VO.sw);VO.unsub.forEach(f=>f());vSet(e?.code==='not_granted'?'ไม่ได้รับอนุญาตใช้ไมค์ พิมพ์แทนได้':'ใช้ไมค์ไม่ได้ ('+(e?.code||'')+') พิมพ์แทนได้','')});return}
  if(SR){VO.engine='sr';const r=new SR();r.lang='th-TH';r.interimResults=true;r.continuous=true;VO.rec=r;
-  r.onresult=e=>{let live='';for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i];if(x.isFinal)VO.fin+=' '+x[0].transcript;else live+=x[0].transcript}vText();vSet('กำลังฟัง…',live)};
+  r.onresult=e=>{let live='';for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i];if(x.isFinal)VO.fin+=' '+x[0].transcript;else live+=x[0].transcript}vHeard();vText();vSet('กำลังฟัง…',live)};
   r.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed')vSet('ไม่ได้รับอนุญาตใช้ไมค์ พิมพ์แทนได้','')};
-  r.onend=()=>{if(VO){VO.active=false;vSet('หยุดฟังแล้ว ตรวจคำแล้วกด "แปลงเป็นรายการ"','')}};
-  try{r.start();VO.active=true;vSet('กำลังฟัง… พูดจบแล้วแตะไมค์อีกครั้ง','')}catch(e){vSet('เปิดไมค์ไม่ได้ พิมพ์แทนได้','')}return}
+  r.onend=()=>{if(VO){VO.active=false;vDone()}};
+  try{r.start();VO.active=true;vSet('กำลังฟัง… เริ่มพูดได้เลย (5)','');vWatch()}catch(e){vSet('เปิดไมค์ไม่ได้ พิมพ์แทนได้','')}return}
  if(navigator.mediaDevices?.getUserMedia&&window.MediaRecorder&&SB&&USER){VO.engine='rec';navigator.mediaDevices.getUserMedia({audio:true}).then(stream=>{const mr=new MediaRecorder(stream);VO.rec=mr;VO.chunks=[];mr.ondataavailable=e=>e.data.size&&VO.chunks.push(e.data);
-   mr.onstop=async()=>{stream.getTracks().forEach(t=>t.stop());VO.active=false;const blob=new Blob(VO.chunks,{type:mr.mimeType||'audio/webm'});if(blob.size<1500){vSet('ไม่ได้ยินเสียง ลองใหม่อีกครั้ง','');return}
+   mr.onstop=async()=>{clearInterval(VO.sw);VO.level=null;try{VO.ac&&VO.ac.close()}catch(e){}VO.ac=null;stream.getTracks().forEach(t=>t.stop());VO.active=false;const blob=new Blob(VO.chunks,{type:mr.mimeType||'audio/webm'});if(blob.size<1500){vSet('ไม่ได้ยินเสียง ลองใหม่อีกครั้ง','');return}
     vSet('AI กำลังฟังเสียง…','');try{const audio=await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=rej;fr.readAsDataURL(blob)});const r=await fn('voice',{audio,mode:VO.mode});VO.fin=r.text||'';vText();showParsed(r)}catch(e){vSet('แปลงเสียงไม่ได้: '+e.message,'')}};
-   mr.start();VO.active=true;vSet('กำลังอัดเสียง… พูดจบแล้วแตะไมค์อีกครั้ง','');setTimeout(()=>{if(VO?.active&&VO.rec===mr)voiceStop()},30000)}).catch(()=>vSet('ไม่ได้รับอนุญาตใช้ไมค์ พิมพ์แทนได้',''));return}
+   try{const ac=new (window.AudioContext||window.webkitAudioContext)(),an=ac.createAnalyser();an.fftSize=1024;ac.createMediaStreamSource(stream).connect(an);const buf=new Uint8Array(an.fftSize);
+    VO.ac=ac;VO.level=()=>{an.getByteTimeDomainData(buf);let p=0;for(let i=0;i<buf.length;i++){const d=Math.abs(buf[i]-128);if(d>p)p=d}return p/128}}catch(e){VO.level=null}
+   mr.start();VO.active=true;vSet('กำลังอัดเสียง… เริ่มพูดได้เลย (5)','');vWatch();setTimeout(()=>{if(VO?.active&&VO.rec===mr)voiceStop()},30000)}).catch(()=>vSet('ไม่ได้รับอนุญาตใช้ไมค์ พิมพ์แทนได้',''));return}
  vSet(SB?'เครื่องนี้ฟังเสียงไม่ได้ ลองใช้ Chrome หรือพิมพ์แทน':'เครื่องนี้ฟังเสียงไม่ได้ในโหมดทดลอง พิมพ์แทนได้','')}
-function voiceStop(){if(!VO)return;if(VO.engine==='dict'&&DICT)DICT.stop().catch(()=>{});else if(VO.rec){try{VO.rec.stop()}catch(e){}}}
+function voiceStop(){if(!VO)return;clearInterval(VO.sw);if(VO.engine==='dict'&&DICT)DICT.stop().catch(()=>{});else if(VO.rec){try{VO.rec.stop()}catch(e){}}}
 async function voiceGo(){const text=($('#vtext')?.value||'').trim();if(VO?.active)voiceStop();if(!text){vSet('ยังไม่มีคำพูด แตะไมค์หรือพิมพ์ก่อนนะ','');return}
  if(SB&&USER){vSet('AI กำลังแปลงเป็นรายการ…','');try{showParsed(await fn('voice',{text,mode:VO.mode}));return}catch(e){toast('AI ใช้ไม่ได้ ('+e.message+') ใช้ตัวแปลงพื้นฐานแทน')}}
  showParsed(VO.mode==='menu'?{text,menu:localMenu(text)}:{text,...localOrder(text)})}
